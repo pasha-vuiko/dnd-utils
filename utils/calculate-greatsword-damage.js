@@ -1,10 +1,12 @@
 import { getRandInt } from "./get-rand-int.js";
 
-function getD6DamageRolls(d6Amount) {
-  return new Array(d6Amount).fill(0).map(() => getRandInt(1, 6));
+async function getD6DamageRolls(d6Amount) {
+  return await Promise.all(
+    new Array(d6Amount).fill(0).map(() => getRandInt(1, 6)),
+  );
 }
 
-function reroll1sAnd2sIfGreatWeaponFighting(
+async function reroll1sAnd2sIfGreatWeaponFighting(
   damageRoll,
   isGreatWeaponFightingActive,
 ) {
@@ -12,13 +14,13 @@ function reroll1sAnd2sIfGreatWeaponFighting(
     return damageRoll;
   }
   if (damageRoll === 1 || damageRoll === 2) {
-    return getRandInt(1, 6);
+    return await getRandInt(1, 6);
   }
 
   return damageRoll;
 }
 
-export function calculateGreatswordDamage({
+export async function calculateGreatswordDamage({
   totalBonus,
   d6Amount,
   savageAttack = false,
@@ -29,12 +31,12 @@ export function calculateGreatswordDamage({
 
   if (!savageAttack) {
     // calculate array of d6 damage rolls
-    damageRolls = getD6DamageRolls(d6Amount);
+    damageRolls = await getD6DamageRolls(d6Amount);
   } else {
     // calculate 1st array of d6 damage rolls
-    const damageRolls1 = getD6DamageRolls(d6Amount);
+    const damageRolls1 = await getD6DamageRolls(d6Amount);
     // calculate 2nd array of d6 damage rolls
-    const damageRolls2 = getD6DamageRolls(d6Amount);
+    const damageRolls2 = await getD6DamageRolls(d6Amount);
 
     // calculate total damage for each array
     const damage1 = damageRolls1.reduce((acc, curr) => acc + curr, 0);
@@ -44,11 +46,15 @@ export function calculateGreatswordDamage({
     damageRolls = damage1 > damage2 ? damageRolls1 : damageRolls2;
   }
 
-  const damage = damageRolls
-    // reroll 1s and 2s if great weapon fighting is active
-    .map((damageRoll) =>
-      reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+  const damage = (
+    await Promise.all(
+      damageRolls
+        // reroll 1s and 2s if great weapon fighting is active
+        .map((damageRoll) =>
+          reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+        ),
     )
+  )
     // calculate total damage by summing up all damage rolls
     .reduce((acc, curr) => acc + curr, 0);
 
@@ -61,7 +67,7 @@ export function calculateGreatswordDamage({
   return totalDamage;
 }
 
-export function calculateFlameToungeDamage({
+export async function calculateFlameToungeDamage({
   totalBonus,
   physicalDamageD6Amount,
   flameDamageD6Amount,
@@ -74,16 +80,16 @@ export function calculateFlameToungeDamage({
 
   if (!savageAttack) {
     // calculate couple of arrays d6 damage rolls
-    physicalDamageRolls = getD6DamageRolls(physicalDamageD6Amount);
-    flameDamageRolls = getD6DamageRolls(flameDamageD6Amount);
+    physicalDamageRolls = await getD6DamageRolls(physicalDamageD6Amount);
+    flameDamageRolls = await getD6DamageRolls(flameDamageD6Amount);
   } else {
     // calculate 1st couple of arrays d6 damage rolls
-    const physicalDamageRolls1 = getD6DamageRolls(physicalDamageD6Amount);
-    const flameDamageRolls1 = getD6DamageRolls(flameDamageD6Amount);
+    const physicalDamageRolls1 = await getD6DamageRolls(physicalDamageD6Amount);
+    const flameDamageRolls1 = await getD6DamageRolls(flameDamageD6Amount);
 
     // calculate 2nd couple of array d6 damage rolls
-    const physicalDamageRolls2 = getD6DamageRolls(physicalDamageD6Amount);
-    const flameDamageRolls2 = getD6DamageRolls(flameDamageD6Amount);
+    const physicalDamageRolls2 = await getD6DamageRolls(physicalDamageD6Amount);
+    const flameDamageRolls2 = await getD6DamageRolls(flameDamageD6Amount);
 
     // calculate total damage for each couple of arrays
     const damage1 = physicalDamageRolls1
@@ -102,18 +108,26 @@ export function calculateFlameToungeDamage({
     }
   }
 
-  const physicalDamageWithoutBonus = physicalDamageRolls
-    // reroll 1s and 2s if great weapon fighting is active
-    .map((damageRoll) =>
-      reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+  const physicalDamageWithoutBonus = (
+    await Promise.all(
+      physicalDamageRolls
+        // reroll 1s and 2s if great weapon fighting is active
+        .map((damageRoll) =>
+          reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+        ),
     )
+  )
     // calculate total damage by summing up all damage rolls
     .reduce((acc, curr) => acc + curr, 0);
-  const flameDamage = flameDamageRolls
-    // reroll 1s and 2s if great weapon fighting is active
-    .map((damageRoll) =>
-      reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+  const flameDamage = (
+    await Promise.all(
+      flameDamageRolls
+        // reroll 1s and 2s if great weapon fighting is active
+        .map((damageRoll) =>
+          reroll1sAnd2sIfGreatWeaponFighting(damageRoll, greatWeaponFighting),
+        ),
     )
+  )
     // calculate total damage by summing up all damage rolls
     .reduce((acc, curr) => acc + curr, 0);
 

@@ -69,7 +69,7 @@ const blacklistedLoot = new Set(
     .map((item) => item.trim()),
 );
 
-export function getRandomLoot(
+export async function getRandomLoot(
   lootPoints,
   coefficients,
   successLootD20Threshold = 15,
@@ -116,13 +116,14 @@ export function getRandomLoot(
     fs.writeFileSync(lootFilesPaths.blacklisted, "", { flag: "w" });
   }
 
-  return (
-    new Array(lootPoints)
-      .fill(0)
-      .map(() => getRandInt(1, 20))
+  const lootRolls = await Promise.all(
+    new Array(lootPoints).fill(0).map(() => getRandInt(1, 20)),
+  );
+  const itemsAndTypes = await Promise.all(
+    lootRolls
       .filter((roll) => roll >= successLootD20Threshold)
-      .map(() => {
-        const lootRoll = getRandInt(1, 100);
+      .map(async () => {
+        const lootRoll = await getRandInt(1, 100);
         const lootType =
           lootRoll <= commonCoefficient * 100
             ? "common"
@@ -134,7 +135,7 @@ export function getRandomLoot(
           return {
             type: "common",
             item: loot.common.items[
-              getRandInt(0, loot.common.items.length - 1)
+              await getRandInt(0, loot.common.items.length - 1)
             ],
           };
         }
@@ -143,12 +144,12 @@ export function getRandomLoot(
           return {
             type: "consumables",
             item: loot.consumables.items[
-              getRandInt(0, loot.consumables.items.length - 1)
+              await getRandInt(0, loot.consumables.items.length - 1)
             ],
           };
         }
 
-        const magicRoll = getRandInt(1, 100);
+        const magicRoll = await getRandInt(1, 100);
         const magicType =
           magicRoll <= uncommonCoefficient * 100
             ? "uncommon"
@@ -166,10 +167,12 @@ export function getRandomLoot(
 
         return {
           type: magicType,
-          item: magicItems[getRandInt(0, magicItems.length - 1)],
+          item: magicItems[await getRandInt(0, magicItems.length - 1)],
         };
       })
-      .map(({ type, item }) => {
+      .map(async (itemAndTypePromise) => {
+        const { type, item } = await itemAndTypePromise;
+
         if (blacklistedLoot.has(item)) {
           const sameTypeMagicItems = loot.magic[type].items.filter(
             (item) => !blacklistedLoot.has(item),
@@ -182,7 +185,9 @@ export function getRandomLoot(
           }
 
           const newRerolledItem =
-            sameTypeMagicItems[getRandInt(0, sameTypeMagicItems.length - 1)];
+            sameTypeMagicItems[
+              await getRandInt(0, sameTypeMagicItems.length - 1)
+            ];
 
           return {
             type,
@@ -191,7 +196,11 @@ export function getRandomLoot(
         }
 
         return { type, item };
-      })
+      }),
+  );
+
+  return (
+    itemsAndTypes
       .filter(Boolean)
       // deduplicate
       .filter(({ type, item }, index, self) => {
@@ -200,7 +209,12 @@ export function getRandomLoot(
         );
       })
       .map(({ type, item }) => {
-        if (item && type !== "blacklisted" && type !== "common" && type !== "consumables") {
+        if (
+          item &&
+          type !== "blacklisted" &&
+          type !== "common" &&
+          type !== "consumables"
+        ) {
           fs.writeFileSync(lootFilesPaths.blacklisted, `${item}${os.EOL}`, {
             flag: "a",
           });
